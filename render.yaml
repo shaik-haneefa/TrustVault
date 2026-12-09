@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: trustvault-api
+    runtime: node
+    rootDir: backend
+    plan: starter
+    numInstances: 1
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: trustvault-sqlite-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: SQLITE_DB_PATH
+        value: /var/data/trustvault.sqlite
+      - key: SESSION_SECRET
+        sync: false
+      - key: AUDIT_INTEGRITY_SECRET
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: PRIVATE_STORAGE_PROVIDER
+        value: r2
+      - key: PRIVATE_STORAGE_CREDENTIALS
+        sync: false

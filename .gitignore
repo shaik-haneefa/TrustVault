@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+
+# Environment variables (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Build outputs
+build/
+dist/
+frontend/dist/
+backend/dist/
+
+# Test & coverage outputs
+coverage/
+.nyc_output/
+.cache/
+
+# SQLite databases, WAL/SHM artifacts & session files
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.db
+backend/data/
+
+# Migration backup directory
+backend_backup_mongodb/
+
+# Private uploaded files & local storage artifacts
+uploads/
+private-uploads/
+backend/uploads/
+backend/.private-storage/
+.private-storage/
+*.upload
+
+# Logs & temporary files
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+tmp/
+temp/
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
