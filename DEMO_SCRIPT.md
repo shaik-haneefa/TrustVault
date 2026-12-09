@@ -6,7 +6,7 @@ This script guides you step-by-step through a confident 5–7 minute live evalua
 
 ## Pre-Demo Preparation (5 Minutes Before Call)
 
-1. **Wake up Render free tier (if deployed):** Open `https://<your-backend>.onrender.com/api/health` in a browser tab so any cold start finishes *before* the evaluator joins.
+1. **Verify backend health:** Open `https://<your-backend>/api/health` (or `http://localhost:5173/api/health` locally) to confirm the Express server and SQLite database report `status: healthy` and `database: connected`.
 2. **Prepare two browser windows:**
    - **Window 1 (Normal Chrome):** Logged out on Landing Page (`/`), ready for **User A (Owner)** (`owner-demo@example.com`).
    - **Window 2 (Incognito/Private Chrome):** Ready for **User B (Recipient)** (`recipient-demo@example.com`).
@@ -24,7 +24,7 @@ This script guides you step-by-step through a confident 5–7 minute live evalua
 
 ### Step 2: Technology Stack (0:45 – 1:15)
 - **What to say:**
-  > "Frontend is React, Vite, Material UI, React Router, and Axios. Backend is Node.js and Express with server-side MongoDB sessions (`express-session` + `connect-mongo`), `HttpOnly` cookies, and session-bound CSRF tokens. Files live in a private S3-compatible bucket with zero public URLs."
+  > "Frontend is React, Vite, Material UI, React Router, and Axios. Backend is Node.js and Express with SQLite (`better-sqlite3` in WAL mode with foreign keys), persistent SQLite-backed sessions (`SqliteSessionStore`), `HttpOnly` cookies, and session-bound CSRF tokens. Files live in private storage with zero public URLs."
 
 ### Step 3: Login & Session Restoration (1:15 – 2:00)
 - **Action (Window 1):** Sign in as **User A (Owner)** on `/login`.
@@ -70,7 +70,5 @@ This script guides you step-by-step through a confident 5–7 minute live evalua
 
 | Failure Scenario | Immediate Fallback Action |
 |---|---|
-| **Render Backend Cold Start (30–60s)** | Keep `/api/health` open beforehand; if spinning up, explain Render Free Tier spin-down while showing `PROJECT_EXPLANATION.md` architecture diagram, then refresh `/api/health`. |
-| **Safari / Strict Browser Blocks Cross-Site Cookies** | Switch to standard Chrome/Edge (configured with `SameSite=None; Secure`) or fall back immediately to local dev (`http://localhost:5173`), where Vite's `/api` proxy makes cookies first-party! |
-| **Live Cloud Hosting / Internet Outage** | Run both servers locally in two PowerShell terminals (`backend`: `npm.cmd run dev`, `frontend`: `npm.cmd run dev` on `http://localhost:5173`) — all 13 pages, sessions, local private storage adapter, sharing, revocation, and audit hash verification work identically offline with MongoDB. |
-| **MongoDB Atlas Unreachable During Demo** | Show the automated Jest + Supertest & Vitest suites running live in PowerShell (`npm.cmd test` in `backend/` and `frontend/`) against `mongodb-memory-server` (`MongoMemoryReplSet`) proving all 53 backend tests and 10 frontend tests pass deterministically. |
+| **Cloud Hosting Unavailable** | Run both servers locally in two PowerShell terminals (`backend`: `npm.cmd run dev`, `frontend`: `npm.cmd run dev` on `http://localhost:5173`) — all 13 pages, SQLite (`backend/data/trustvault.sqlite`), sessions, local private storage adapter, sharing, revocation, and audit hash verification work 100% offline. |
+| **Verify Automated Security Suite Live** | Run Jest + Supertest (`Set-Location D:\TrustVault_Project\backend; npm.cmd test`) and Vitest (`Set-Location D:\TrustVault_Project\frontend; npm.cmd test`), proving all 54 backend tests across 7 suites and 12 frontend tests pass deterministically against isolated temporary SQLite databases. |

@@ -6,7 +6,7 @@ This script demonstrates all verified TrustVault workflows end-to-end using two 
 
 ### 0:00 – 1:00 | Introduction & Architecture Overview
 - State the problem: standard sharing apps often rely on public/signed URLs or client-side checks, leaving documents vulnerable to IDOR and stale links after revocation.
-- Briefly show the architecture: React + MUI SPA -> Express REST API (server-side sessions, CSRF, live DB authorization, streaming proxy) -> MongoDB Atlas (replica set + hash-chained audit logs) + private S3/R2 bucket.
+- Briefly show the architecture: React + MUI SPA -> Express REST API (SQLite-backed sessions, CSRF, live SQLite authorization, streaming proxy) -> SQLite (`better-sqlite3` WAL mode + ACID transactions + hash-chained audit logs) + private storage (R2/S3 in prod, `.private-storage` locally).
 
 ### 1:00 – 2:00 | Owner Registration, Login & Upload
 - Register or log in as **User A (Owner)**.
