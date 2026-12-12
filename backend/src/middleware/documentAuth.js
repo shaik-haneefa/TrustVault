@@ -4,6 +4,12 @@ const AppError = require('../utils/AppError');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+const PERMISSION_RANK = {
+  VIEW: 1,
+  DOWNLOAD: 2,
+  EDIT: 3,
+};
+
 function validateId(paramName = 'id') {
   return (req, _res, next) => {
     const value = req.params[paramName];
@@ -30,15 +36,21 @@ function makeDocumentAuthMiddleware(auditService = null) {
       });
   }
 
-  function requireDocumentOwner(deniedAction = 'UNAUTHORIZED_ACCESS_ATTEMPT') {
+  function requireDocumentOwner(deniedAction = 'UNAUTHORIZED_ACCESS_ATTEMPT', { allowDeleted = false } = {}) {
     return async (req, _res, next) => {
       try {
-        const doc = Document.findActiveById(req.params.id, { includeStorage: true });
+        const doc = allowDeleted
+          ? Document.findById(req.params.id, { includeStorage: true })
+          : Document.findActiveById(req.params.id, { includeStorage: true });
+
         if (!doc) {
           return next(new AppError('Document not found.', 404, 'DOCUMENT_NOT_FOUND'));
         }
 
         if (doc.ownerId !== req.user.id) {
+          if (doc.status !== 'ACTIVE') {
+            return next(new AppError('Document not found.', 404, 'DOCUMENT_NOT_FOUND'));
+          }
           await logDenied(req, deniedAction, doc.id, {
             method: req.method,
             reason: 'OWNER_REQUIRED',
@@ -51,6 +63,7 @@ function makeDocumentAuthMiddleware(auditService = null) {
           level: 'OWNER',
           canView: true,
           canDownload: true,
+          canEdit: true,
           canManage: true,
           canDelete: true,
         };
@@ -90,6 +103,7 @@ function makeDocumentAuthMiddleware(auditService = null) {
           level: isOwner ? 'OWNER' : 'ADMIN',
           canView: isOwner,
           canDownload: isOwner,
+          canEdit: isOwner,
           canManage: true,
           canDelete: true,
         };
@@ -114,6 +128,7 @@ function makeDocumentAuthMiddleware(auditService = null) {
             level: 'OWNER',
             canView: true,
             canDownload: true,
+            canEdit: true,
             canManage: true,
             canDelete: true,
           };
@@ -125,17 +140,41 @@ function makeDocumentAuthMiddleware(auditService = null) {
           sharedWithUserId: req.user.id,
         });
 
+        const requiredRank = PERMISSION_RANK[requiredLevel] || PERMISSION_RANK.VIEW;
+
         if (!permissionRecord) {
-          await logDenied(
-            req,
-            requiredLevel === 'DOWNLOAD' ? 'UNAUTHORIZED_DOWNLOAD_ATTEMPT' : 'UNAUTHORIZED_ACCESS_ATTEMPT',
-            doc.id,
-            { requiredLevel, reason: 'NO_ACTIVE_PERMISSION' }
-          );
+          const deniedAuditAction =
+            requiredLevel === 'EDIT'
+              ? 'UNAUTHORIZED_EDIT_ATTEMPT'
+              : requiredLevel === 'DOWNLOAD'
+                ? 'UNAUTHORIZED_DOWNLOAD_ATTEMPT'
+                : 'UNAUTHORIZED_ACCESS_ATTEMPT';
+
+          await logDenied(req, deniedAuditAction, doc.id, {
+            requiredLevel,
+            reason: 'NO_ACTIVE_PERMISSION',
+          });
           return next(new AppError('You do not have permission to access this document.', 403, 'ACCESS_DENIED'));
         }
 
-        if (requiredLevel === 'DOWNLOAD' && permissionRecord.permission !== 'DOWNLOAD') {
+        const grantedRank = PERMISSION_RANK[permissionRecord.permission] || 0;
+
+        if (grantedRank < requiredRank) {
+          if (requiredLevel === 'EDIT') {
+            await logDenied(req, 'UNAUTHORIZED_EDIT_ATTEMPT', doc.id, {
+              currentPermission: permissionRecord.permission,
+              requiredLevel,
+              reason: 'EDIT_NOT_ALLOWED',
+            });
+            return next(
+              new AppError(
+                `Your current permission (${permissionRecord.permission}) does not allow updating this document.`,
+                403,
+                'EDIT_NOT_ALLOWED'
+              )
+            );
+          }
+
           await logDenied(req, 'UNAUTHORIZED_DOWNLOAD_ATTEMPT', doc.id, {
             currentPermission: permissionRecord.permission,
             reason: 'DOWNLOAD_NOT_ALLOWED',
@@ -153,7 +192,8 @@ function makeDocumentAuthMiddleware(auditService = null) {
         req.documentAccess = {
           level: permissionRecord.permission,
           canView: true,
-          canDownload: permissionRecord.permission === 'DOWNLOAD',
+          canDownload: grantedRank >= PERMISSION_RANK.DOWNLOAD,
+          canEdit: grantedRank >= PERMISSION_RANK.EDIT,
           canManage: false,
           canDelete: false,
         };
@@ -177,4 +217,5 @@ module.exports = {
   validateId,
   validateObjectId: validateId,
   makeDocumentAuthMiddleware,
+  PERMISSION_RANK,
 };

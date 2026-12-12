@@ -34,10 +34,26 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined';
 import FolderOpenOutlinedIcon from '@mui/icons-material/FolderOpenOutlined';
+import PictureAsPdfOutlinedIcon from '@mui/icons-material/PictureAsPdfOutlined';
+import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
+import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
+import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
 import { deleteDocument, listMyDocuments, listRecentDocuments } from '../services/documentService';
 import { getApiErrorMessage } from '../services/apiClient';
 import { formatDateTime, formatFileSize, getMimeLabel } from '../utils/formatters';
+import { BRAND_TOKENS, getFileTypePalette, getPermissionBadgeSx } from '../utils/badgeStyles';
 import DeleteConfirmDialog from '../components/documents/DeleteConfirmDialog';
+
+function getFileIconComponent(mimeType) {
+  if (mimeType === 'application/pdf') return PictureAsPdfOutlinedIcon;
+  if (mimeType === 'image/png' || mimeType === 'image/jpeg') return ImageOutlinedIcon;
+  if (mimeType === 'text/plain') return DescriptionOutlinedIcon;
+  if (mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+    return ArticleOutlinedIcon;
+  }
+  return InsertDriveFileOutlinedIcon;
+}
 
 export default function MyDocumentsPage() {
   const [documents, setDocuments] = useState([]);
@@ -94,7 +110,7 @@ export default function MyDocumentsPage() {
   }
 
   return (
-    <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
+    <Container maxWidth="lg" sx={{ py: { xs: 3.5, md: 5 } }}>
       <Stack spacing={3}>
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
@@ -103,11 +119,30 @@ export default function MyDocumentsPage() {
           spacing={2}
         >
           <Box>
-            <Typography variant="h4" component="h1" sx={{ fontWeight: 700, mb: 0.5 }}>
-              My Documents
-            </Typography>
+            <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 0.5 }}>
+              <Typography
+                variant="h4"
+                component="h1"
+                sx={{ fontWeight: 700, color: BRAND_TOKENS.aubergine }}
+              >
+                My Documents
+              </Typography>
+              {!loading && (
+                <Chip
+                  label={`${documents.length} ${documents.length === 1 ? 'file' : 'files'}`}
+                  size="small"
+                  className="tabular-nums"
+                  sx={{
+                    bgcolor: '#F3E8FF',
+                    color: BRAND_TOKENS.orchidDark,
+                    border: '1px solid #D8B4FE',
+                    fontWeight: 700,
+                  }}
+                />
+              )}
+            </Stack>
             <Typography variant="body1" color="text.secondary">
-              Private documents owned by your account.
+              Private documents owned by your account and protected by server-side authorization.
             </Typography>
           </Box>
           <Button
@@ -125,9 +160,9 @@ export default function MyDocumentsPage() {
         {error && <Alert severity="error">{error}</Alert>}
 
         {/* Search & Filter Bar */}
-        <Card elevation={0} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2.5 }}>
+        <Card>
           <CardContent sx={{ p: 2.5 }}>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>
               <TextField
                 placeholder="Search by title, description, or filename..."
                 value={search}
@@ -137,12 +172,12 @@ export default function MyDocumentsPage() {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <SearchIcon fontSize="small" />
+                      <SearchIcon fontSize="small" sx={{ color: BRAND_TOKENS.mutedText }} />
                     </InputAdornment>
                   ),
                 }}
               />
-              <FormControl size="small" sx={{ minWidth: 200 }}>
+              <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 210 } }}>
                 <InputLabel id="mime-filter-label">File Type</InputLabel>
                 <Select
                   labelId="mime-filter-label"
@@ -160,34 +195,74 @@ export default function MyDocumentsPage() {
                   </MenuItem>
                 </Select>
               </FormControl>
+              {(search || mimeFilter) && (
+                <Button
+                  size="small"
+                  color="primary"
+                  onClick={() => {
+                    setSearch('');
+                    setMimeFilter('');
+                  }}
+                  sx={{ whiteSpace: 'nowrap' }}
+                >
+                  Clear Filters
+                </Button>
+              )}
             </Stack>
           </CardContent>
         </Card>
 
         {/* Document Table / States */}
         {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-            <CircularProgress aria-label="Loading documents" />
-          </Box>
+          <Card>
+            <Box
+              sx={{
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                py: 8,
+                gap: 1.5,
+              }}
+            >
+              <CircularProgress size={24} color="secondary" aria-label="Loading documents" />
+              <Typography variant="body2" color="text.secondary">
+                Loading your private documents...
+              </Typography>
+            </Box>
+          </Card>
         ) : documents.length === 0 ? (
           <Paper
             elevation={0}
             sx={{
-              p: 6,
+              p: { xs: 4, sm: 6 },
               textAlign: 'center',
-              border: '1px solid',
-              borderColor: 'divider',
-              borderRadius: 2.5,
+              border: `1px solid ${BRAND_TOKENS.border}`,
+              borderRadius: 3,
+              bgcolor: '#FFFFFF',
             }}
           >
-            <FolderOpenOutlinedIcon sx={{ fontSize: 48, color: 'text.secondary', mb: 1.5 }} />
-            <Typography variant="h6" sx={{ mb: 1 }}>
+            <Box
+              sx={{
+                width: 60,
+                height: 60,
+                borderRadius: 2.5,
+                bgcolor: BRAND_TOKENS.aubergine,
+                color: BRAND_TOKENS.champagneLime,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                mb: 2,
+              }}
+            >
+              <FolderOpenOutlinedIcon sx={{ fontSize: 30 }} aria-hidden="true" />
+            </Box>
+            <Typography variant="h6" sx={{ mb: 1, color: BRAND_TOKENS.aubergine }}>
               {search || mimeFilter ? 'No matching documents found' : 'No documents uploaded yet'}
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 3, maxWidth: 440, mx: 'auto' }}>
               {search || mimeFilter
                 ? 'Try clearing your search or file type filter.'
-                : 'Upload your first confidential document to store it securely.'}
+                : 'Upload your first confidential document to store it safely with private access control.'}
             </Typography>
             {!search && !mimeFilter && (
               <Button component={RouterLink} to="/upload" variant="contained" color="secondary">
@@ -199,104 +274,167 @@ export default function MyDocumentsPage() {
           <TableContainer
             component={Paper}
             elevation={0}
-            sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2.5 }}
+            sx={{
+              border: `1px solid ${BRAND_TOKENS.border}`,
+              borderRadius: 3,
+              bgcolor: '#FFFFFF',
+              overflowX: 'auto',
+            }}
           >
-            <Table>
-              <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+            <Table sx={{ minWidth: 720 }}>
+              <TableHead>
                 <TableRow>
-                  <TableCell sx={{ fontWeight: 600 }}>Title</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>File Name</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Type</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Size</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Uploaded</TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 600 }}>
-                    Actions
-                  </TableCell>
+                  <TableCell>Title</TableCell>
+                  <TableCell>File Name</TableCell>
+                  <TableCell>Type &amp; Version</TableCell>
+                  <TableCell>Size</TableCell>
+                  <TableCell>Uploaded</TableCell>
+                  <TableCell align="right">Actions</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {documents.map((doc) => (
-                  <TableRow key={doc.id} hover>
-                    <TableCell>
-                      <Typography variant="body2" fontWeight={600}>
-                        {doc.title}
-                      </Typography>
-                      {doc.description && (
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{ display: 'block', maxWidth: 280 }}
-                          noWrap
-                        >
-                          {doc.description}
+                {documents.map((doc) => {
+                  const palette = getFileTypePalette(doc.mimeType);
+                  const FileIcon = getFileIconComponent(doc.mimeType);
+                  return (
+                    <TableRow
+                      key={doc.id}
+                      hover
+                      sx={{
+                        '&:hover': { bgcolor: BRAND_TOKENS.ivoryTinted },
+                        '&:last-child td': { borderBottom: 0 },
+                      }}
+                    >
+                      <TableCell>
+                        <Stack direction="row" spacing={1.5} alignItems="center">
+                          <Box
+                            sx={{
+                              width: 36,
+                              height: 36,
+                              borderRadius: 2,
+                              bgcolor: palette.bg,
+                              color: palette.color,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <FileIcon fontSize="small" aria-hidden="true" />
+                          </Box>
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography
+                              variant="body2"
+                              fontWeight={600}
+                              noWrap
+                              sx={{ maxWidth: 240, color: BRAND_TOKENS.aubergine }}
+                            >
+                              {doc.title}
+                            </Typography>
+                            {doc.description && (
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                                sx={{ display: 'block', maxWidth: 260 }}
+                                noWrap
+                              >
+                                {doc.description}
+                              </Typography>
+                            )}
+                          </Box>
+                        </Stack>
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2" color="text.secondary" noWrap sx={{ maxWidth: 190 }}>
+                          {doc.originalFilename}
                         </Typography>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2" color="text.secondary">
-                        {doc.originalFilename}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Chip label={getMimeLabel(doc.mimeType)} size="small" variant="outlined" />
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2">{formatFileSize(doc.fileSize)}</Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2" color="text.secondary">
-                        {formatDateTime(doc.createdAt)}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right">
-                      <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                        <Tooltip title="Preview Document">
-                          <IconButton
-                            component={RouterLink}
-                            to={`/documents/${doc.id}/view`}
+                      </TableCell>
+                      <TableCell>
+                        <Stack direction="row" spacing={0.75} alignItems="center">
+                          <Chip
+                            label={getMimeLabel(doc.mimeType)}
                             size="small"
-                            color="secondary"
-                            aria-label={`Preview ${doc.title}`}
-                          >
-                            <VisibilityOutlinedIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip title="Manage Permissions">
-                          <IconButton
-                            component={RouterLink}
-                            to={`/documents/${doc.id}/permissions`}
+                            variant="outlined"
+                            sx={{ bgcolor: BRAND_TOKENS.ivoryTinted, borderColor: BRAND_TOKENS.border }}
+                          />
+                          <Chip
+                            label={`v${doc.currentVersion || 1}`}
                             size="small"
-                            color="primary"
-                            aria-label={`Manage permissions for ${doc.title}`}
-                          >
-                            <ManageAccountsOutlinedIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip title="Document Details">
-                          <IconButton
-                            component={RouterLink}
-                            to={`/documents/${doc.id}`}
-                            size="small"
-                            color="primary"
-                            aria-label={`Details for ${doc.title}`}
-                          >
-                            <InfoOutlinedIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip title="Delete Document">
-                          <IconButton
-                            size="small"
-                            color="error"
-                            onClick={() => setTargetToDelete(doc)}
-                            aria-label={`Delete ${doc.title}`}
-                          >
-                            <DeleteOutlineIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      </Stack>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                            className="tabular-nums"
+                            sx={{
+                              bgcolor: BRAND_TOKENS.orchidSoft,
+                              color: BRAND_TOKENS.aubergine,
+                              border: `1px solid ${BRAND_TOKENS.border}`,
+                              fontWeight: 700,
+                              fontFamily: 'JetBrains Mono, monospace',
+                            }}
+                          />
+                        </Stack>
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2" className="tabular-nums">
+                          {formatFileSize(doc.fileSize)}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2" color="text.secondary" className="tabular-nums">
+                          {formatDateTime(doc.createdAt)}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right">
+                        <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                          <Tooltip title="Preview Document">
+                            <IconButton
+                              component={RouterLink}
+                              to={`/documents/${doc.id}/view`}
+                              size="small"
+                              color="secondary"
+                              aria-label={`Preview ${doc.title}`}
+                              sx={{ '&:hover': { bgcolor: BRAND_TOKENS.orchidSoft } }}
+                            >
+                              <VisibilityOutlinedIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Manage Permissions">
+                            <IconButton
+                              component={RouterLink}
+                              to={`/documents/${doc.id}/permissions`}
+                              size="small"
+                              color="primary"
+                              aria-label={`Manage permissions for ${doc.title}`}
+                              sx={{ '&:hover': { bgcolor: BRAND_TOKENS.orchidSoft } }}
+                            >
+                              <ManageAccountsOutlinedIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Document Details">
+                            <IconButton
+                              component={RouterLink}
+                              to={`/documents/${doc.id}`}
+                              size="small"
+                              color="primary"
+                              aria-label={`Details for ${doc.title}`}
+                              sx={{ '&:hover': { bgcolor: BRAND_TOKENS.orchidSoft } }}
+                            >
+                              <InfoOutlinedIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Delete Document">
+                            <IconButton
+                              size="small"
+                              color="error"
+                              onClick={() => setTargetToDelete(doc)}
+                              aria-label={`Delete ${doc.title}`}
+                              sx={{ '&:hover': { bgcolor: '#FEF2F2' } }}
+                            >
+                              <DeleteOutlineIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </TableContainer>
@@ -304,12 +442,17 @@ export default function MyDocumentsPage() {
 
         {/* Recently Accessed Documents */}
         {recentDocs.length > 0 && (
-          <Card elevation={0} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2.5 }}>
+          <Card>
             <CardContent sx={{ p: 3 }}>
-              <Typography variant="h6" sx={{ mb: 1.5 }}>
-                Recently Accessed Documents
-              </Typography>
-              <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap>
+              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
+                <Typography variant="h6" sx={{ color: BRAND_TOKENS.aubergine }}>
+                  Recently Accessed Documents
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Verified against current access grants
+                </Typography>
+              </Stack>
+              <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap>
                 {recentDocs.map((item) => (
                   <Chip
                     key={item.id}
@@ -317,8 +460,7 @@ export default function MyDocumentsPage() {
                     to={`/documents/${item.id}`}
                     clickable
                     label={`${item.title} (${item.accessLevel})`}
-                    variant="outlined"
-                    color="secondary"
+                    sx={getPermissionBadgeSx(item.accessLevel)}
                   />
                 ))}
               </Stack>

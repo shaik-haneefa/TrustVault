@@ -27,6 +27,7 @@ function toSafeDocument(row) {
     mimeType: row.mime_type,
     fileSize: row.file_size,
     checksum: row.checksum,
+    currentVersion: row.current_version || 1,
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -77,8 +78,8 @@ const Document = {
     db.prepare(
       `INSERT INTO documents (
          id, owner_id, title, description, original_name, stored_name,
-         mime_type, file_size, storage_path, checksum, status, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         mime_type, file_size, storage_path, checksum, current_version, status, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`
     ).run(
       id,
       ownerId,
@@ -173,6 +174,65 @@ const Document = {
       )
       .run(now, id, ownerId);
     return result.changes;
+  },
+
+  updateActiveVersion({
+    id,
+    originalFilename,
+    storageKey,
+    mimeType,
+    fileSize,
+    checksum,
+    nextVersion,
+    expectedVersion = null,
+    updatedAt = null,
+  }) {
+    if (!ALLOWED_MIME_TYPES.includes(mimeType)) {
+      throw new Error('Unsupported document MIME type.');
+    }
+    if (!Number.isInteger(fileSize) || fileSize < 1 || fileSize > MAX_FILE_SIZE_BYTES) {
+      throw new Error('File size is invalid.');
+    }
+    if (!/^[a-f0-9]{64}$/i.test(checksum || '')) {
+      throw new Error('Invalid SHA-256 checksum format.');
+    }
+    if (!Number.isInteger(nextVersion) || nextVersion < 2) {
+      throw new Error('Next version number must be an integer >= 2.');
+    }
+
+    const db = getDatabase();
+    const now = updatedAt || new Date().toISOString();
+    const storedName = path.posix.basename(storageKey);
+
+    const conditions = ['id = ?', "status = 'ACTIVE'"];
+    const params = [
+      originalFilename.trim(),
+      storedName,
+      mimeType,
+      fileSize,
+      storageKey,
+      checksum,
+      nextVersion,
+      now,
+      id,
+    ];
+
+    if (expectedVersion !== null && expectedVersion !== undefined) {
+      conditions.push('current_version = ?');
+      params.push(expectedVersion);
+    }
+
+    const result = db
+      .prepare(
+        `UPDATE documents
+         SET original_name = ?, stored_name = ?, mime_type = ?, file_size = ?,
+             storage_path = ?, checksum = ?, current_version = ?, updated_at = ?
+         WHERE ${conditions.join(' AND ')}`
+      )
+      .run(...params);
+
+    if (result.changes !== 1) return null;
+    return this.findActiveById(id);
   },
 };
 

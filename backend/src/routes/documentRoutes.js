@@ -5,6 +5,7 @@ const {
   uploadDocumentValidation,
   shareDocumentValidation,
   updatePermissionValidation,
+  uploadVersionValidation,
 } = require('../validators/documentValidators');
 const {
   validateId,
@@ -33,6 +34,16 @@ function createDocumentRouter(storageService, auditService = null) {
   router.get('/recent', requireAuth, controller.listRecentDocuments);
 
   router.get('/:id', requireAuth, validateId('id'), requireDocumentAccess('VIEW'), controller.getDocumentDetails);
+  router.get('/:id/versions', requireAuth, validateId('id'), requireDocumentAccess('VIEW'), controller.listVersionsHandler);
+  router.post(
+    '/:id/versions',
+    requireAuth,
+    validateId('id'),
+    requireDocumentAccess('EDIT'),
+    uploadSingleDocument,
+    uploadVersionValidation,
+    controller.uploadDocumentVersionHandler
+  );
   router.get('/:id/view', requireAuth, validateId('id'), requireDocumentAccess('VIEW'), controller.viewDocument);
   router.get('/:id/download', requireAuth, validateId('id'), requireDocumentAccess('DOWNLOAD'), controller.downloadDocument);
   router.get('/:id/audit', requireAuth, validateId('id'), auditController.getDocumentAuditLogs);
@@ -40,7 +51,7 @@ function createDocumentRouter(storageService, auditService = null) {
     '/:id',
     requireAuth,
     validateId('id'),
-    requireDocumentOwner('UNAUTHORIZED_ACCESS_ATTEMPT'),
+    requireDocumentOwner('UNAUTHORIZED_ACCESS_ATTEMPT', { allowDeleted: true }),
     controller.deleteDocument
   );
 

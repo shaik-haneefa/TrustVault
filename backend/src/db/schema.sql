@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS documents (
   file_size INTEGER NOT NULL CHECK (file_size >= 1 AND file_size <= 10485760),
   storage_path TEXT NOT NULL UNIQUE,
   checksum TEXT NOT NULL CHECK (length(checksum) = 64),
+  current_version INTEGER NOT NULL DEFAULT 1 CHECK (current_version >= 1),
   status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'DELETED')),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -55,13 +56,42 @@ CREATE INDEX IF NOT EXISTS idx_documents_owner_status_created
 CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_storage_path
   ON documents(storage_path);
 
+-- 2b. Immutable Document Version History
+CREATE TABLE IF NOT EXISTS document_versions (
+  id TEXT PRIMARY KEY,
+  document_id TEXT NOT NULL,
+  version_number INTEGER NOT NULL CHECK (version_number >= 1),
+  uploaded_by TEXT DEFAULT NULL,
+  original_name TEXT NOT NULL,
+  stored_name TEXT NOT NULL,
+  mime_type TEXT NOT NULL CHECK (
+    mime_type IN (
+      'application/pdf',
+      'image/png',
+      'image/jpeg',
+      'text/plain',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    )
+  ),
+  file_size INTEGER NOT NULL CHECK (file_size >= 1 AND file_size <= 10485760),
+  storage_path TEXT NOT NULL UNIQUE,
+  checksum TEXT NOT NULL CHECK (length(checksum) = 64),
+  created_at TEXT NOT NULL,
+  UNIQUE(document_id, version_number),
+  FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE,
+  FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_doc_versions_doc_ver
+  ON document_versions(document_id, version_number DESC);
+
 -- 3. Document Permissions (preserves historical revoked grants while enforcing 1 active grant per recipient/doc)
 CREATE TABLE IF NOT EXISTS document_permissions (
   id TEXT PRIMARY KEY,
   document_id TEXT NOT NULL,
   owner_id TEXT NOT NULL,
   shared_with_user_id TEXT NOT NULL,
-  permission_type TEXT NOT NULL CHECK (permission_type IN ('VIEW', 'DOWNLOAD')),
+  permission_type TEXT NOT NULL CHECK (permission_type IN ('VIEW', 'DOWNLOAD', 'EDIT')),
   is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
   revoked_at TEXT DEFAULT NULL,
   revoked_by TEXT DEFAULT NULL,
@@ -110,12 +140,14 @@ CREATE TABLE IF NOT EXISTS audit_logs (
       'DOCUMENT_UPLOAD',
       'DOCUMENT_VIEW',
       'DOCUMENT_DOWNLOAD',
+      'DOCUMENT_UPDATE',
       'DOCUMENT_DELETE',
       'DOCUMENT_SHARE',
       'PERMISSION_UPDATED',
       'ACCESS_REVOKED',
       'UNAUTHORIZED_ACCESS_ATTEMPT',
       'UNAUTHORIZED_DOWNLOAD_ATTEMPT',
+      'UNAUTHORIZED_EDIT_ATTEMPT',
       'UNAUTHORIZED_PERMISSION_CHANGE'
     )
   ),

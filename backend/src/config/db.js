@@ -109,6 +109,7 @@ function clearDatabaseTables() {
     db.prepare('DELETE FROM audit_logs').run();
     db.prepare('DELETE FROM audit_chain_state').run();
     db.prepare('DELETE FROM document_permissions').run();
+    db.prepare('DELETE FROM document_versions').run();
     db.prepare('DELETE FROM documents').run();
     db.prepare('DELETE FROM sessions').run();
     db.prepare('DELETE FROM users').run();

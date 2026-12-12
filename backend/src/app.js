@@ -41,6 +41,8 @@ function createApp(config) {
         return callback(new AppError('Origin not allowed by CORS policy.', 403, 'CORS_FORBIDDEN'));
       },
       credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
     })
   );
 

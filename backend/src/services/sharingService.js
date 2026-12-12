@@ -8,7 +8,7 @@ const AppError = require('../utils/AppError');
  */
 async function shareDocument({ document, ownerId, recipientEmail, permission, auditService }) {
   if (!PERMISSION_LEVELS.includes(permission)) {
-    throw new AppError('Permission must be VIEW or DOWNLOAD.', 400, 'INVALID_PERMISSION');
+    throw new AppError('Permission must be VIEW, DOWNLOAD, or EDIT.', 400, 'INVALID_PERMISSION');
   }
 
   const normalizedEmail = recipientEmail.trim().toLowerCase();
@@ -94,7 +94,7 @@ async function listDocumentPermissions(documentId) {
  */
 async function updateDocumentPermission({ documentId, permissionId, permission, actorId, auditService }) {
   if (!PERMISSION_LEVELS.includes(permission)) {
-    throw new AppError('Permission must be VIEW or DOWNLOAD.', 400, 'INVALID_PERMISSION');
+    throw new AppError('Permission must be VIEW, DOWNLOAD, or EDIT.', 400, 'INVALID_PERMISSION');
   }
 
   const updateWork = (_tx, appendAudit) => {

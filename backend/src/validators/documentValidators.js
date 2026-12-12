@@ -48,7 +48,7 @@ const shareDocumentValidation = [
     .notEmpty()
     .withMessage('Permission is required.')
     .isIn(PERMISSION_LEVELS)
-    .withMessage('Permission must be VIEW or DOWNLOAD.'),
+    .withMessage('Permission must be VIEW, DOWNLOAD, or EDIT.'),
   handleValidationErrors,
 ];
 
@@ -60,7 +60,17 @@ const updatePermissionValidation = [
     .notEmpty()
     .withMessage('Permission is required.')
     .isIn(PERMISSION_LEVELS)
-    .withMessage('Permission must be VIEW or DOWNLOAD.'),
+    .withMessage('Permission must be VIEW, DOWNLOAD, or EDIT.'),
+  handleValidationErrors,
+];
+
+const uploadVersionValidation = [
+  body('expectedVersion')
+    .customSanitizer((val) => (val === '' || val === null ? undefined : val))
+    .optional()
+    .isInt({ min: 1 })
+    .withMessage('Expected version must be a positive integer.')
+    .toInt(),
   handleValidationErrors,
 ];
 
@@ -68,4 +78,5 @@ module.exports = {
   uploadDocumentValidation,
   shareDocumentValidation,
   updatePermissionValidation,
+  uploadVersionValidation,
 };

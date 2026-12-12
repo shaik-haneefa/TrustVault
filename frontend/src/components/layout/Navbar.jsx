@@ -18,8 +18,8 @@ export default function Navbar() {
       position="static"
       elevation={0}
       sx={{
-        bgcolor: 'primary.main',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.12)',
+        bgcolor: '#24152F',
+        borderBottom: '1px solid #352040',
       }}
     >
       <Container maxWidth="lg">
@@ -29,7 +29,7 @@ export default function Navbar() {
             justifyContent: 'space-between',
             alignItems: 'center',
             flexWrap: 'wrap',
-            minHeight: 68,
+            minHeight: 70,
             py: { xs: 1, md: 0.5 },
             gap: 1.5,
           }}
@@ -41,13 +41,26 @@ export default function Navbar() {
               display: 'flex',
               alignItems: 'center',
               gap: 1.25,
-              color: 'primary.contrastText',
+              color: '#FFFFFF',
               textDecoration: 'none',
             }}
           >
-            <ShieldOutlinedIcon sx={{ fontSize: 28, color: '#60A5FA' }} aria-hidden="true" />
-            <Typography variant="h6" component="span" sx={{ fontWeight: 700, letterSpacing: '-0.01em' }}>
-              TrustVault
+            <Box
+              sx={{
+                width: 36,
+                height: 36,
+                borderRadius: 2,
+                bgcolor: '#352040',
+                border: '1px solid rgba(214, 243, 106, 0.4)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <ShieldOutlinedIcon sx={{ fontSize: 20, color: '#D6F36A' }} aria-hidden="true" />
+            </Box>
+            <Typography variant="h6" component="span" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
+              TRUSTVAULT
             </Typography>
           </Box>
 
@@ -64,36 +77,56 @@ export default function Navbar() {
                   component={RouterLink}
                   to="/profile"
                   clickable
-                  icon={<PersonOutlineIcon sx={{ color: '#DBEAFE !important', fontSize: 16 }} />}
+                  icon={<PersonOutlineIcon sx={{ color: '#24152F !important', fontSize: 16 }} />}
                   label={user?.name || 'Profile'}
                   size="small"
                   aria-label="Open User Profile"
                   sx={{
-                    bgcolor: 'rgba(96, 165, 250, 0.16)',
-                    color: '#DBEAFE',
-                    fontWeight: 600,
+                    bgcolor: '#D6F36A',
+                    color: '#24152F',
+                    fontWeight: 700,
                     textDecoration: 'none',
-                    '&:hover': { bgcolor: 'rgba(96, 165, 250, 0.28)' },
+                    '&:hover': { bgcolor: '#C8E857' },
                   }}
                 />
-                <Button component={RouterLink} to="/dashboard" color="inherit" size="small">
+                <Button
+                  component={RouterLink}
+                  to="/dashboard"
+                  size="small"
+                  sx={{ color: '#F7F3EA', '&:hover': { bgcolor: '#352040', color: '#FFFFFF' } }}
+                >
                   Dashboard
                 </Button>
-                <Button component={RouterLink} to="/documents" color="inherit" size="small">
+                <Button
+                  component={RouterLink}
+                  to="/documents"
+                  size="small"
+                  sx={{ color: '#F7F3EA', '&:hover': { bgcolor: '#352040', color: '#FFFFFF' } }}
+                >
                   My Documents
                 </Button>
-                <Button component={RouterLink} to="/shared-with-me" color="inherit" size="small">
+                <Button
+                  component={RouterLink}
+                  to="/shared-with-me"
+                  size="small"
+                  sx={{ color: '#F7F3EA', '&:hover': { bgcolor: '#352040', color: '#FFFFFF' } }}
+                >
                   Shared With Me
                 </Button>
-                <Button component={RouterLink} to="/audit-logs" color="inherit" size="small">
+                <Button
+                  component={RouterLink}
+                  to="/audit-logs"
+                  size="small"
+                  sx={{ color: '#F7F3EA', '&:hover': { bgcolor: '#352040', color: '#FFFFFF' } }}
+                >
                   Audit Logs
                 </Button>
                 {user?.role === 'ADMIN' && (
                   <Button
                     component={RouterLink}
                     to="/admin/audit-verification"
-                    color="inherit"
                     size="small"
+                    sx={{ color: '#D6F36A', '&:hover': { bgcolor: '#352040' } }}
                   >
                     Verify Chain
                   </Button>
@@ -112,9 +145,9 @@ export default function Navbar() {
                   variant="outlined"
                   size="small"
                   sx={{
-                    color: '#FFFFFF',
-                    borderColor: 'rgba(255, 255, 255, 0.35)',
-                    '&:hover': { borderColor: '#FFFFFF', bgcolor: 'rgba(255,255,255,0.08)' },
+                    color: '#F7F3EA',
+                    borderColor: 'rgba(232, 225, 235, 0.35)',
+                    '&:hover': { borderColor: '#D6F36A', bgcolor: '#352040' },
                   }}
                 >
                   Logout
@@ -122,7 +155,12 @@ export default function Navbar() {
               </>
             ) : (
               <>
-                <Button component={RouterLink} to="/login" color="inherit" size="small">
+                <Button
+                  component={RouterLink}
+                  to="/login"
+                  size="small"
+                  sx={{ color: '#F7F3EA', '&:hover': { bgcolor: '#352040', color: '#FFFFFF' } }}
+                >
                   Sign In
                 </Button>
                 <Button

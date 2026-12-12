@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   CardContent,
+  Chip,
   Container,
   LinearProgress,
   Stack,
@@ -14,9 +15,13 @@ import {
 } from '@mui/material';
 import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
 import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
+import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
+import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { uploadDocument } from '../services/documentService';
 import { getApiErrorMessage } from '../services/apiClient';
-import { formatFileSize } from '../utils/formatters';
+import { formatFileSize, getMimeLabel } from '../utils/formatters';
+import { BRAND_TOKENS } from '../utils/badgeStyles';
 
 const ALLOWED_TYPES = new Set([
   'application/pdf',
@@ -65,6 +70,12 @@ export default function UploadDocumentPage() {
     }
   }
 
+  function clearSelectedFile(event) {
+    event.stopPropagation();
+    setSelectedFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }
+
   function handleDrop(event) {
     event.preventDefault();
     setIsDragging(false);
@@ -108,16 +119,55 @@ export default function UploadDocumentPage() {
   }
 
   return (
-    <Container maxWidth="md" sx={{ py: { xs: 4, md: 6 } }}>
+    <Container maxWidth="md" sx={{ py: { xs: 3.5, md: 5 } }}>
       <Stack spacing={3}>
         <Box>
-          <Typography variant="h4" component="h1" sx={{ fontWeight: 700, mb: 0.5 }}>
+          <Typography
+            variant="h4"
+            component="h1"
+            sx={{ fontWeight: 700, mb: 0.5, color: BRAND_TOKENS.aubergine }}
+          >
             Upload Confidential Document
           </Typography>
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" color="text.secondary" sx={{ mb: 1.5 }}>
             Files are validated by signature, stored privately with UUID keys, and accessible only
             to authorized users through the backend.
           </Typography>
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            <Chip
+              icon={<VerifiedUserOutlinedIcon sx={{ fontSize: 15, color: '#7E22CE !important' }} />}
+              label="Magic-Byte Signature Check"
+              size="small"
+              sx={{
+                bgcolor: '#F3E8FF',
+                color: BRAND_TOKENS.orchidDark,
+                border: '1px solid #D8B4FE',
+              }}
+            />
+            <Chip
+              icon={
+                <LockOutlinedIcon
+                  sx={{ fontSize: 15, color: `${BRAND_TOKENS.champagneLime} !important` }}
+                />
+              }
+              label="Private Storage (No Public URLs)"
+              size="small"
+              sx={{
+                bgcolor: BRAND_TOKENS.aubergine,
+                color: BRAND_TOKENS.champagneLime,
+                border: `1px solid ${BRAND_TOKENS.deepPlum}`,
+              }}
+            />
+            <Chip
+              label="Max 10 MB"
+              size="small"
+              sx={{
+                bgcolor: BRAND_TOKENS.ivoryTinted,
+                color: BRAND_TOKENS.slateText,
+                border: `1px solid ${BRAND_TOKENS.border}`,
+              }}
+            />
+          </Stack>
         </Box>
 
         {error && <Alert severity="error">{error}</Alert>}
@@ -140,7 +190,7 @@ export default function UploadDocumentPage() {
           </Alert>
         )}
 
-        <Card elevation={0} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2.5 }}>
+        <Card>
           <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
             <Box component="form" onSubmit={handleSubmit} noValidate>
               <Stack spacing={3}>
@@ -163,16 +213,25 @@ export default function UploadDocumentPage() {
                   }}
                   aria-label="Select or drop a document file"
                   sx={{
-                    p: 4,
+                    p: { xs: 3, sm: 4.5 },
                     textAlign: 'center',
-                    borderRadius: 2,
+                    borderRadius: 2.5,
                     border: '2px dashed',
-                    borderColor: isDragging ? 'secondary.main' : 'divider',
-                    bgcolor: isDragging ? 'rgba(37, 99, 235, 0.06)' : '#F8FAFC',
+                    borderColor: isDragging
+                      ? 'secondary.main'
+                      : selectedFile
+                        ? 'success.main'
+                        : '#D2C4DC',
+                    bgcolor: isDragging
+                      ? '#F3E8FF'
+                      : selectedFile
+                        ? '#F0FDF4'
+                        : BRAND_TOKENS.ivoryTinted,
                     cursor: 'pointer',
-                    transition: 'border-color 0.2s, background-color 0.2s',
+                    transition: 'border-color 150ms ease, background-color 150ms ease',
                     '&:hover': {
                       borderColor: 'secondary.main',
+                      bgcolor: BRAND_TOKENS.orchidSoft,
                     },
                   }}
                 >
@@ -183,11 +242,25 @@ export default function UploadDocumentPage() {
                     accept=".pdf,.png,.jpg,.jpeg,.txt,.docx"
                     onChange={(e) => handleFileSelected(e.target.files?.[0])}
                   />
-                  <CloudUploadOutlinedIcon
-                    sx={{ fontSize: 44, color: 'secondary.main', mb: 1 }}
-                    aria-hidden="true"
-                  />
-                  <Typography variant="h6" sx={{ mb: 0.5 }}>
+                  <Box
+                    sx={{
+                      width: 54,
+                      height: 54,
+                      borderRadius: 2.5,
+                      bgcolor: selectedFile ? '#DCFCE7' : BRAND_TOKENS.aubergine,
+                      color: selectedFile ? '#15803D' : BRAND_TOKENS.champagneLime,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      mb: 1.5,
+                    }}
+                  >
+                    <CloudUploadOutlinedIcon fontSize="medium" aria-hidden="true" />
+                  </Box>
+                  <Typography
+                    variant="h6"
+                    sx={{ mb: 0.5, color: BRAND_TOKENS.aubergine }}
+                  >
                     {selectedFile ? selectedFile.name : 'Drag & drop a document here, or click to browse'}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
@@ -199,12 +272,23 @@ export default function UploadDocumentPage() {
                       spacing={1}
                       justifyContent="center"
                       alignItems="center"
-                      sx={{ mt: 1.5 }}
+                      sx={{ mt: 2 }}
                     >
-                      <InsertDriveFileOutlinedIcon fontSize="small" color="primary" />
-                      <Typography variant="body2" fontWeight={600}>
-                        {formatFileSize(selectedFile.size)}
-                      </Typography>
+                      <Chip
+                        icon={<InsertDriveFileOutlinedIcon fontSize="small" />}
+                        label={`${getMimeLabel(selectedFile.type)} • ${formatFileSize(selectedFile.size)}`}
+                        color="success"
+                        variant="outlined"
+                        size="small"
+                      />
+                      <Button
+                        size="small"
+                        color="primary"
+                        startIcon={<CloseOutlinedIcon fontSize="small" />}
+                        onClick={clearSelectedFile}
+                      >
+                        Remove
+                      </Button>
                     </Stack>
                   )}
                 </Box>
@@ -229,21 +313,33 @@ export default function UploadDocumentPage() {
                 />
 
                 {uploading && (
-                  <Box>
-                    <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5 }}>
+                  <Box
+                    sx={{
+                      p: 2,
+                      borderRadius: 2,
+                      bgcolor: BRAND_TOKENS.ivoryTinted,
+                      border: `1px solid ${BRAND_TOKENS.border}`,
+                    }}
+                  >
+                    <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.75 }}>
                       <Typography variant="body2" color="text.secondary">
-                        Encrypting transfer &amp; storing privately...
+                        Validating signature &amp; storing privately...
                       </Typography>
-                      <Typography variant="body2" fontWeight={600}>
+                      <Typography variant="body2" fontWeight={700} className="tabular-nums">
                         {progress}%
                       </Typography>
                     </Stack>
-                    <LinearProgress variant="determinate" value={progress} />
+                    <LinearProgress
+                      variant="determinate"
+                      value={progress}
+                      color="secondary"
+                      sx={{ height: 7, borderRadius: 4, bgcolor: BRAND_TOKENS.border }}
+                    />
                   </Box>
                 )}
 
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} justifyContent="flex-end">
-                  <Button component={RouterLink} to="/documents" variant="outlined" color="inherit">
+                  <Button component={RouterLink} to="/documents" variant="outlined" color="primary">
                     Back to My Documents
                   </Button>
                   <Button

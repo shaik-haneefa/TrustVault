@@ -20,6 +20,27 @@ export async function uploadDocument({ title, description, file, onUploadProgres
   return response.data?.data?.document;
 }
 
+export async function uploadDocumentVersion(
+  documentId,
+  { file, expectedVersion, onUploadProgress }
+) {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('expectedVersion', String(expectedVersion));
+
+  const response = await apiClient.post(`/documents/${documentId}/versions`, formData, {
+    headers: { 'Content-Type': undefined },
+    onUploadProgress: (progressEvent) => {
+      if (typeof onUploadProgress === 'function' && progressEvent.total) {
+        const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+        onUploadProgress(percent);
+      }
+    },
+  });
+
+  return response.data?.data;
+}
+
 export async function listMyDocuments({ q = '', mimeType = '' } = {}) {
   const params = {};
   if (q.trim()) params.q = q.trim();
@@ -32,6 +53,14 @@ export async function listMyDocuments({ q = '', mimeType = '' } = {}) {
 export async function getDocumentDetails(documentId) {
   const response = await apiClient.get(`/documents/${documentId}`);
   return response.data?.data;
+}
+
+export async function listDocumentVersions(documentId) {
+  const response = await apiClient.get(`/documents/${documentId}/versions`);
+  return {
+    currentVersion: response.data?.data?.currentVersion || 1,
+    versions: response.data?.data?.versions || [],
+  };
 }
 
 export async function listSharedWithMe() {
@@ -69,8 +98,10 @@ export async function revokeDocumentPermission(documentId, permissionId) {
   return response.data?.data;
 }
 
-export async function fetchDocumentViewBlob(documentId) {
+export async function fetchDocumentViewBlob(documentId, versionNumber = null) {
+  const params = versionNumber ? { version: versionNumber } : undefined;
   const response = await apiClient.get(`/documents/${documentId}/view`, {
+    params,
     responseType: 'blob',
   });
   return {
@@ -79,8 +110,14 @@ export async function fetchDocumentViewBlob(documentId) {
   };
 }
 
-export async function downloadDocumentFile(documentId, fallbackFilename = 'document') {
+export async function downloadDocumentFile(
+  documentId,
+  fallbackFilename = 'document',
+  versionNumber = null
+) {
+  const params = versionNumber ? { version: versionNumber } : undefined;
   const response = await apiClient.get(`/documents/${documentId}/download`, {
+    params,
     responseType: 'blob',
   });
 

@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { getDatabase } = require('../config/db');
 
-const PERMISSION_LEVELS = ['VIEW', 'DOWNLOAD'];
+const PERMISSION_LEVELS = ['VIEW', 'DOWNLOAD', 'EDIT'];
 
 function toSafePermission(row) {
   if (!row) return null;
@@ -121,6 +121,7 @@ const DocumentPermission = {
            d.mime_type,
            d.file_size,
            d.checksum,
+           d.current_version,
            d.status,
            d.created_at,
            d.updated_at,
@@ -145,6 +146,7 @@ const DocumentPermission = {
       mimeType: row.mime_type,
       fileSize: row.file_size,
       checksum: row.checksum,
+      currentVersion: row.current_version || 1,
       status: row.status,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -192,7 +194,7 @@ const DocumentPermission = {
 
   create({ documentId, ownerId, sharedWithUserId, permission }) {
     if (!PERMISSION_LEVELS.includes(permission)) {
-      throw new Error('Permission must be VIEW or DOWNLOAD.');
+      throw new Error('Permission must be VIEW, DOWNLOAD, or EDIT.');
     }
     const db = getDatabase();
     const id = crypto.randomUUID();
@@ -210,7 +212,7 @@ const DocumentPermission = {
 
   updateActivePermission({ permissionId, documentId, permission }) {
     if (!PERMISSION_LEVELS.includes(permission)) {
-      throw new Error('Permission must be VIEW or DOWNLOAD.');
+      throw new Error('Permission must be VIEW, DOWNLOAD, or EDIT.');
     }
     const db = getDatabase();
     const now = new Date().toISOString();

@@ -11,6 +11,8 @@ import RegisterPage from '../src/pages/RegisterPage';
 import UploadDocumentPage from '../src/pages/UploadDocumentPage';
 import DocumentDetailsPage from '../src/pages/DocumentDetailsPage';
 import SharedWithMePage from '../src/pages/SharedWithMePage';
+import ShareDocumentDialog from '../src/components/documents/ShareDocumentDialog';
+import UpdateDocumentDialog from '../src/components/documents/UpdateDocumentDialog';
 import AuditLogsPage from '../src/pages/AuditLogsPage';
 import AdminAuditVerifyPage from '../src/pages/AdminAuditVerifyPage';
 import Navbar from '../src/components/layout/Navbar';
@@ -393,5 +395,230 @@ describe('Phase 8 — Frontend Integration & Access Control UI', () => {
     const profileLink = await screen.findByRole('link', { name: /Open User Profile/i });
     expect(profileLink).toHaveAttribute('href', '/profile');
     expect(screen.queryByRole('link', { name: /Verify Chain/i })).not.toBeInTheDocument();
+  });
+
+  it('shows Upload New Version, Download, and Version History for EDIT user while hiding owner controls and Upload New Version for VIEW', async () => {
+    authService.getCurrentUser.mockResolvedValue({
+      id: 'u4',
+      name: 'Ed Editor',
+      email: 'ed@example.com',
+      role: 'USER',
+      isActive: true,
+    });
+    documentService.getDocumentDetails.mockResolvedValueOnce({
+      document: {
+        id: 'doc1',
+        title: 'Product Roadmap',
+        description: 'Versioned doc',
+        originalFilename: 'roadmap-v2.pdf',
+        mimeType: 'application/pdf',
+        fileSize: 4096,
+        currentVersion: 2,
+        checksum: 'b'.repeat(64),
+        createdAt: '2026-12-06T12:00:00.000Z',
+        updatedAt: '2026-12-07T12:00:00.000Z',
+      },
+      access: {
+        level: 'EDIT',
+        canView: true,
+        canDownload: true,
+        canEdit: true,
+        canManage: false,
+        canDelete: false,
+      },
+      owner: { id: 'u1', name: 'Alice', email: 'alice@example.com' },
+    });
+    documentService.listDocumentVersions.mockResolvedValueOnce({
+      currentVersion: 2,
+      versions: [
+        {
+          id: 'ver2',
+          versionNumber: 2,
+          originalFilename: 'roadmap-v2.pdf',
+          mimeType: 'application/pdf',
+          fileSize: 4096,
+          createdAt: '2026-12-07T12:00:00.000Z',
+          uploadedBy: { id: 'u4', name: 'Ed Editor', email: 'ed@example.com' },
+        },
+        {
+          id: 'ver1',
+          versionNumber: 1,
+          originalFilename: 'roadmap-v1.pdf',
+          mimeType: 'application/pdf',
+          fileSize: 2048,
+          createdAt: '2026-12-06T12:00:00.000Z',
+          uploadedBy: { id: 'u1', name: 'Alice', email: 'alice@example.com' },
+        },
+      ],
+    });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/documents/:id" element={<DocumentDetailsPage />} />
+      </Routes>,
+      { initialEntries: ['/documents/doc1'] }
+    );
+
+    await screen.findByRole('heading', { name: 'Product Roadmap' });
+    expect(screen.getByRole('button', { name: /Upload New Version/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Share/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Delete/i })).not.toBeInTheDocument();
+
+    expect(await screen.findByText(/Document Version History/i)).toBeInTheDocument();
+    expect(screen.getByText('roadmap-v1.pdf')).toBeInTheDocument();
+    expect(screen.getByLabelText('Download version 1')).toBeInTheDocument();
+
+    documentService.getDocumentDetails.mockResolvedValueOnce({
+      document: {
+        id: 'doc1',
+        title: 'Product Roadmap',
+        originalFilename: 'roadmap-v2.pdf',
+        mimeType: 'application/pdf',
+        fileSize: 4096,
+        currentVersion: 2,
+        checksum: 'b'.repeat(64),
+        createdAt: '2026-12-06T12:00:00.000Z',
+      },
+      access: {
+        level: 'VIEW',
+        canView: true,
+        canDownload: false,
+        canEdit: false,
+        canManage: false,
+        canDelete: false,
+      },
+      owner: { id: 'u1', name: 'Alice', email: 'alice@example.com' },
+    });
+    documentService.listDocumentVersions.mockResolvedValueOnce({ currentVersion: 2, versions: [] });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/documents/:id" element={<DocumentDetailsPage />} />
+      </Routes>,
+      { initialEntries: ['/documents/doc1'] }
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('heading', { name: 'Product Roadmap' })).toHaveLength(2);
+    });
+    expect(screen.getAllByRole('button', { name: /Upload New Version/i })).toHaveLength(1);
+  });
+
+  it('enables Download on SharedWithMePage for EDIT grants and offers EDIT in ShareDocumentDialog', async () => {
+    authService.getCurrentUser.mockResolvedValueOnce({
+      id: 'u4',
+      name: 'Ed Editor',
+      email: 'ed@example.com',
+      role: 'USER',
+      isActive: true,
+    });
+    documentService.listSharedWithMe.mockResolvedValueOnce([
+      {
+        id: 'd-edit',
+        title: 'Editable Spec',
+        originalFilename: 'spec.pdf',
+        mimeType: 'application/pdf',
+        fileSize: 1024,
+        currentVersion: 2,
+        permission: 'EDIT',
+        sharedAt: '2026-12-07T12:00:00.000Z',
+        owner: { name: 'Alice', email: 'alice@example.com' },
+      },
+    ]);
+
+    renderWithProviders(<SharedWithMePage />);
+    await screen.findByText('Editable Spec');
+    expect(screen.getByText('EDIT')).toBeInTheDocument();
+    expect(screen.getByLabelText('Download Editable Spec')).toBeInTheDocument();
+
+    documentService.shareDocument.mockResolvedValueOnce({
+      id: 'perm1',
+      permission: 'EDIT',
+      sharedWithUser: { email: 'ed@example.com' },
+    });
+
+    renderWithProviders(
+      <ShareDocumentDialog
+        open
+        documentId="doc1"
+        documentTitle="Roadmap"
+        onClose={vi.fn()}
+        onShared={vi.fn()}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Recipient Email/i), {
+      target: { value: 'ed@example.com' },
+    });
+    fireEvent.mouseDown(screen.getByLabelText(/Permission/i));
+    fireEvent.click(await screen.findByRole('option', { name: /EDIT/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Share/i }));
+
+    await waitFor(() => {
+      expect(documentService.shareDocument).toHaveBeenCalledWith('doc1', {
+        email: 'ed@example.com',
+        permission: 'EDIT',
+      });
+    });
+  });
+
+  it('sends expectedVersion on UpdateDocumentDialog upload and handles 409 VERSION_CONFLICT without auto-retry', async () => {
+    authService.getCurrentUser.mockResolvedValueOnce({
+      id: 'u4',
+      name: 'Ed Editor',
+      email: 'ed@example.com',
+      role: 'USER',
+      isActive: true,
+    });
+    const onRefreshDocument = vi.fn().mockResolvedValue(undefined);
+
+    const { baseElement } = renderWithProviders(
+      <UpdateDocumentDialog
+        open
+        documentId="doc1"
+        documentTitle="Roadmap"
+        currentVersion={2}
+        onClose={vi.fn()}
+        onUploaded={vi.fn()}
+        onRefreshDocument={onRefreshDocument}
+      />
+    );
+
+    const input = baseElement.querySelector('input[type="file"]');
+    const badFile = new File(['<html></html>'], 'evil.html', { type: 'text/html' });
+    fireEvent.change(input, { target: { files: [badFile] } });
+    expect(await screen.findByText(/Unsupported file type/i)).toBeInTheDocument();
+    expect(documentService.uploadDocumentVersion).not.toHaveBeenCalled();
+
+    const validFile = new File(['%PDF-1.4\n'], 'roadmap-v3.pdf', { type: 'application/pdf' });
+    documentService.uploadDocumentVersion.mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: {
+          error: {
+            code: 'VERSION_CONFLICT',
+            message: 'Version conflict: document is currently at version 3. Refresh before uploading.',
+          },
+        },
+      },
+    });
+
+    fireEvent.change(input, { target: { files: [validFile] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Upload Version' }));
+
+    expect(
+      await screen.findByText(/Version conflict: document is currently at version 3/i)
+    ).toBeInTheDocument();
+    expect(documentService.uploadDocumentVersion).toHaveBeenCalledTimes(1);
+    expect(documentService.uploadDocumentVersion).toHaveBeenCalledWith(
+      'doc1',
+      expect.objectContaining({ file: validFile, expectedVersion: 2 })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Refresh Document/i }));
+    await waitFor(() => {
+      expect(onRefreshDocument).toHaveBeenCalledTimes(1);
+    });
   });
 });

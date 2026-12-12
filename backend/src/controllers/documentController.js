@@ -1,6 +1,8 @@
 const {
   createDocument,
+  uploadDocumentVersion,
   listOwnedDocuments,
+  listDocumentVersions,
   deleteOwnedDocument,
   listRecentlyAccessedDocuments,
 } = require('../services/documentService');
@@ -12,7 +14,9 @@ const {
   revokeDocumentPermission,
 } = require('../services/sharingService');
 const { createActiveStreamRegistry } = require('../utils/activeStreamRegistry');
+const { DocumentVersion } = require('../models/DocumentVersion');
 const User = require('../models/User');
+const AppError = require('../utils/AppError');
 
 function makeDocumentController(
   storageService,
@@ -33,6 +37,29 @@ function makeDocumentController(
       return res.status(201).json({
         success: true,
         data: { document },
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async function uploadDocumentVersionHandler(req, res, next) {
+    try {
+      const result = await uploadDocumentVersion({
+        documentId: req.document.id,
+        actorId: req.user.id,
+        file: req.file,
+        expectedVersion: req.body?.expectedVersion ?? null,
+        storageService,
+        auditService,
+      });
+
+      return res.status(201).json({
+        success: true,
+        data: {
+          document: result.document,
+          version: result.version,
+        },
       });
     } catch (err) {
       return next(err);
@@ -105,11 +132,50 @@ function makeDocumentController(
     }
   }
 
+  async function listVersionsHandler(req, res, next) {
+    try {
+      const versions = await listDocumentVersions(req.document.id);
+      return res.status(200).json({
+        success: true,
+        data: {
+          currentVersion: req.document.currentVersion || 1,
+          versions,
+        },
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   async function streamDocument(req, res, next, disposition) {
     let stream = null;
     try {
       const doc = req.document;
-      stream = await storageService.getObjectStream(doc.storageKey);
+
+      let targetStorageKey = doc.storageKey;
+      let targetMimeType = doc.mimeType;
+      let targetFilename = doc.originalFilename;
+      let servedVersionNumber = doc.currentVersion || 1;
+
+      if (req.query.version !== undefined && req.query.version !== '') {
+        const rawVersion = String(req.query.version).trim();
+        if (!/^[1-9]\d*$/.test(rawVersion)) {
+          return next(new AppError('Invalid document version number.', 400, 'INVALID_VERSION'));
+        }
+        const versionNum = Number(rawVersion);
+        const versionRecord = DocumentVersion.findByDocumentAndVersion(doc.id, versionNum, {
+          includeStorage: true,
+        });
+        if (!versionRecord) {
+          return next(new AppError('Requested document version was not found.', 404, 'VERSION_NOT_FOUND'));
+        }
+        targetStorageKey = versionRecord.storageKey;
+        targetMimeType = versionRecord.mimeType;
+        targetFilename = versionRecord.originalFilename;
+        servedVersionNumber = versionRecord.versionNumber;
+      }
+
+      stream = await storageService.getObjectStream(targetStorageKey);
 
       if (auditService) {
         await auditService.recordEvent({
@@ -120,17 +186,18 @@ function makeDocumentController(
           metadata: {
             title: doc.title,
             accessLevel: req.documentAccess ? req.documentAccess.level : 'OWNER',
+            versionNumber: servedVersionNumber,
           },
         });
       }
 
       const contentType =
-        doc.mimeType === 'text/plain' ? 'text/plain; charset=utf-8' : doc.mimeType;
+        targetMimeType === 'text/plain' ? 'text/plain; charset=utf-8' : targetMimeType;
 
       res.setHeader('Content-Type', contentType);
       res.setHeader(
         'Content-Disposition',
-        `${disposition}; filename="${doc.originalFilename.replace(/[\r\n"]/g, '')}"`
+        `${disposition}; filename="${targetFilename.replace(/[\r\n"]/g, '')}"`
       );
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
       res.setHeader('Pragma', 'no-cache');
@@ -167,7 +234,7 @@ function makeDocumentController(
 
   async function deleteDocument(req, res, next) {
     try {
-      await deleteOwnedDocument({
+      const result = await deleteOwnedDocument({
         document: req.document,
         actorId: req.user.id,
         storageService,
@@ -176,7 +243,10 @@ function makeDocumentController(
 
       return res.status(200).json({
         success: true,
-        data: { message: 'Document deleted successfully.' },
+        data: {
+          message: result.message,
+          alreadyDeleted: result.alreadyDeleted,
+        },
       });
     } catch (err) {
       return next(err);
@@ -261,10 +331,12 @@ function makeDocumentController(
 
   return {
     uploadDocument,
+    uploadDocumentVersionHandler,
     listMyDocuments,
     listSharedDocuments,
     listRecentDocuments,
     getDocumentDetails,
+    listVersionsHandler,
     viewDocument,
     downloadDocument,
     deleteDocument,

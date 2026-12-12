@@ -313,7 +313,7 @@ describe('Phase 4 — Secure Document Management & Private Storage (SQLite)', ()
       await alice.agent.get(`/api/documents/${docId}/view`).expect(404);
     });
 
-    test('failed storage deletion preserves document metadata safely without partial state', async () => {
+    test('failed storage cleanup keeps document deleted and inaccessible, and supports safe owner retry without duplicate audit logs', async () => {
       const alice = await createAuthenticatedAgent('Alice', 'alice@example.com');
 
       const uploadRes = await alice.agent
@@ -324,17 +324,36 @@ describe('Phase 4 — Secure Document Management & Private Storage (SQLite)', ()
         .expect(201);
 
       const docId = uploadRes.body.data.document.id;
+      const dbDoc = Document.findById(docId, { includeStorage: true });
+
       jest
         .spyOn(storageService, 'deleteObject')
         .mockRejectedValueOnce(new Error('Storage service unavailable'));
 
-      await alice.agent
+      const firstDel = await alice.agent
         .delete(`/api/documents/${docId}`)
         .set('X-CSRF-Token', alice.csrfToken)
-        .expect(500);
+        .expect(502);
+      expect(firstDel.body.error.code).toBe('STORAGE_CLEANUP_INCOMPLETE');
 
-      // Document remains intact and accessible so user can retry deletion
-      await alice.agent.get(`/api/documents/${docId}`).expect(200);
+      // Document metadata is committed DELETED immediately so active access is blocked even when cleanup fails
+      await alice.agent.get(`/api/documents/${docId}`).expect(404);
+      await alice.agent.get(`/api/documents/${docId}/view`).expect(404);
+      expect(storageService.hasObject(dbDoc.storageKey)).toBe(true);
+
+      // Owner can safely retry storage cleanup without duplicating DOCUMENT_DELETE audit records
+      const retryDel = await alice.agent
+        .delete(`/api/documents/${docId}`)
+        .set('X-CSRF-Token', alice.csrfToken)
+        .expect(200);
+      expect(retryDel.body.data.alreadyDeleted).toBe(true);
+      expect(storageService.hasObject(dbDoc.storageKey)).toBe(false);
+
+      const { AuditLog } = require('../src/models/AuditLog');
+      const deleteAudits = AuditLog.findAllRawAsc().filter(
+        (e) => e.document_id === docId && e.action === 'DOCUMENT_DELETE'
+      );
+      expect(deleteAudits).toHaveLength(1);
     });
   });
 });
