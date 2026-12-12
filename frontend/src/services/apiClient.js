@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const baseURL = import.meta.env.VITE_API_URL || '/api';
+const rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const baseURL = rawApiUrl || '/api';
 
 // Kept strictly in JS memory (never localStorage or sessionStorage)
 let inMemoryCsrfToken = null;
